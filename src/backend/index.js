@@ -32,7 +32,7 @@
  *   forge variables set PLAYWRIGHT_SUITE "Checkout Flow - Cross-Browser"   (optional)
  */
 
-import Resolver from '@forge/resolver';
+import { makeResolver } from '@forge/resolver';
 import api, { fetch, route } from '@forge/api';
 import { kvs } from '@forge/kvs';
 import { createHmac, randomUUID, timingSafeEqual } from 'crypto';
@@ -68,47 +68,45 @@ const deriveLatestStatus = (runs) => (runs.length > 0 ? runs[0].status : 'QUEUED
 /* ---------- Resolver: consumed by the Forge UI Kit frontend ---------- */
 /* Registered in manifest.yml as function key "resolver-fn" -> backend/index.handler */
 
-const resolver = new Resolver();
+export const handler = makeResolver({
+  getTestResults: async ({ context }) => {
+    const issueKey = context?.extension?.issue?.key;
 
-resolver.define('getTestResults', async ({ context }) => {
-  const issueKey = context?.extension?.issue?.key;
+    if (!issueKey) {
+      return {
+        success: false,
+        error: 'Issue context is unavailable. This resolver must be called from a Jira issue panel.',
+        latestStatus: 'QUEUED',
+        runs: [],
+        aiFeedbackMarkdown: '',
+      };
+    }
 
-  if (!issueKey) {
-    return {
-      success: false,
-      error: 'Issue context is unavailable. This resolver must be called from a Jira issue panel.',
-      latestStatus: 'QUEUED',
-      runs: [],
-      aiFeedbackMarkdown: '',
-    };
-  }
+    try {
+      const [runs, aiFeedbackMarkdown] = await Promise.all([
+        loadRuns(issueKey),
+        loadAiSummary(issueKey),
+      ]);
 
-  try {
-    const [runs, aiFeedbackMarkdown] = await Promise.all([
-      loadRuns(issueKey),
-      loadAiSummary(issueKey),
-    ]);
-
-    return {
-      success: true,
-      issueKey,
-      latestStatus: deriveLatestStatus(runs),
-      runs,
-      aiFeedbackMarkdown,
-    };
-  } catch (error) {
-    console.error(`getTestResults failed for ${issueKey}:`, error);
-    return {
-      success: false,
-      error: 'Unable to load test results from storage.',
-      latestStatus: 'QUEUED',
-      runs: [],
-      aiFeedbackMarkdown: '',
-    };
-  }
+      return {
+        success: true,
+        issueKey,
+        latestStatus: deriveLatestStatus(runs),
+        runs,
+        aiFeedbackMarkdown,
+      };
+    } catch (error) {
+      console.error(`getTestResults failed for ${issueKey}:`, error);
+      return {
+        success: false,
+        error: 'Unable to load test results from storage.',
+        latestStatus: 'QUEUED',
+        runs: [],
+        aiFeedbackMarkdown: '',
+      };
+    }
+  },
 });
-
-export const handler = resolver.getDefinitions();
 
 /* ---------- GitHub Actions repository_dispatch ---------- */
 
