@@ -22,6 +22,22 @@ jobs:
       - name: Install System-Level Playwright Browsers
         run: npx playwright install --with-deps
 
+      - name: Report Installed Browser Versions
+        run: |
+          node --input-type=module <<'NODE'
+          import { chromium, firefox, webkit } from 'playwright';
+
+          for (const [name, browserType] of Object.entries({ chromium, firefox, webkit })) {
+            try {
+              const browser = await browserType.launch({ headless: true });
+              console.log(`${name}: ${browser.version()}`);
+              await browser.close();
+            } catch (error) {
+              console.log(`${name}: UNAVAILABLE - ${error.message}`);
+            }
+          }
+          NODE
+
       - name: Execute Cross-Browser Regression Suites
         id: playwright
         run: npx playwright test tests/e2e-pipeline.spec.ts
