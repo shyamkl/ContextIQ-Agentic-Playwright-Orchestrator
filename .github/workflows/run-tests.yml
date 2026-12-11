@@ -38,8 +38,24 @@ jobs:
           }
           NODE
 
+      - name: Diagnose Repository Dispatch Payload
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          TARGET_URL: ${{ github.event.client_payload.targetUrl }}
+          PAYLOAD_PRESENT: ${{ toJSON(github.event.client_payload != null) }}
+        run: |
+          echo "[ContextIQ-Diagnostic] eventName=${EVENT_NAME}"
+          echo "[ContextIQ-Diagnostic] clientPayloadPresent=${PAYLOAD_PRESENT}"
+          if [ -n "$TARGET_URL" ]; then
+            echo "[ContextIQ-Diagnostic] targetUrlIncluded=true"
+          else
+            echo "[ContextIQ-Diagnostic] targetUrlIncluded=false"
+          fi
+
       - name: Execute Cross-Browser Regression Suites
         id: playwright
+        env:
+          TEST_BASE_URL: ${{ github.event.client_payload.targetUrl }}
         run: npx playwright test tests/e2e-pipeline.spec.ts
 
 
