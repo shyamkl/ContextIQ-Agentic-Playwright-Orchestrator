@@ -144,6 +144,62 @@ test.describe('ContextIQ E2E Pipeline', () => {
       // Short, bounded wait; never rely on full network idle on a tracker-heavy site
       await page.waitForLoadState('load', { timeout: 10_000 }).catch(() => {});
 
+      // TEMPORARY DIAGNOSTIC: capture navigation dimensions and computed CSS
+      const navMetrics = await portal.headerNavigation.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+        const style = window.getComputedStyle(element);
+
+        return {
+          tagName: element.tagName,
+          ariaLabel: element.getAttribute('aria-label'),
+          boundingWidth: rect.width,
+          boundingHeight: rect.height,
+          computedWidth: style.width,
+          computedHeight: style.height,
+          boxSizing: style.boxSizing,
+          paddingTop: style.paddingTop,
+          paddingBottom: style.paddingBottom,
+          borderTopWidth: style.borderTopWidth,
+          borderBottomWidth: style.borderBottomWidth,
+          lineHeight: style.lineHeight,
+          fontSize: style.fontSize,
+          devicePixelRatio: window.devicePixelRatio,
+          viewportWidth: window.innerWidth,
+          viewportHeight: window.innerHeight,
+        };
+      });
+
+      console.info(
+        `[ContextIQ-Diagnostic] navigationMetrics=${JSON.stringify(navMetrics)}`
+      );
+
+      // Wait for navigation dimensions to remain stable across consecutive frames
+      await portal.headerNavigation.evaluate(async (element) => {
+        let previous = '';
+        let stableFrames = 0;
+
+        for (let attempt = 0; attempt < 30; attempt++) {
+          await new Promise<void>((resolve) =>
+            requestAnimationFrame(() => resolve())
+          );
+
+          const rect = element.getBoundingClientRect();
+          const current = `${rect.width}:${rect.height}:${rect.x}:${rect.y}`;
+
+          if (current === previous) {
+            stableFrames++;
+          } else {
+            stableFrames = 0;
+          }
+
+          if (stableFrames >= 3) return;
+
+          previous = current;
+        }
+
+        throw new Error('Navigation layout did not stabilize within 30 frames');
+      });
+
       await expect(portal.headerNavigation).toHaveScreenshot('portal-landing.png', {
         maxDiffPixels: 100,
         animations: 'disabled',
