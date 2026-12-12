@@ -173,6 +173,25 @@ test.describe('ContextIQ E2E Pipeline', () => {
         `[ContextIQ-Diagnostic] navigationMetrics=${JSON.stringify(navMetrics)}`
       );
 
+      // TEMPORARY DIAGNOSTIC: capture fractional navigation geometry
+      const preciseMetrics = await portal.headerNavigation.evaluate((element) => {
+        const rect = element.getBoundingClientRect();
+
+        return {
+          browser: navigator.userAgent,
+          top: rect.top,
+          bottom: rect.bottom,
+          height: rect.height,
+          offsetHeight: element instanceof HTMLElement ? element.offsetHeight : null,
+          devicePixelRatio: window.devicePixelRatio,
+          deviceScaleFactor: window.devicePixelRatio,
+        };
+      });
+
+      console.info(
+        `[ContextIQ-Diagnostic] preciseMetrics=${JSON.stringify(preciseMetrics)}`
+      );
+
       // Wait for navigation dimensions to remain stable across consecutive frames
       await portal.headerNavigation.evaluate(async (element) => {
         let previous = '';
